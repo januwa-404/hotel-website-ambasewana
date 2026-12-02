@@ -1,15 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 const LOGO_PATH = "/assets/logo/logo-1.png";
 const HERO_PATH = "/assets/hero-image/hero-image.jpg";
 
 const MINIMUM_DISPLAY_TIME = 900;
 const MAXIMUM_LOADING_TIME = 5000;
-const PROGRESS_COMPLETION_TIME = 1000;
 const EXIT_DURATION = 750;
 
 // Preload and decode an image.
-const loadImage = (src) =>
+const loadImage = (src, fetchPriority = "auto") =>
     new Promise((resolve) => {
         const image = new Image();
         let settled = false;
@@ -35,6 +34,7 @@ const loadImage = (src) =>
         image.onload = () => finish(true);
         image.onerror = () => finish(false);
 
+        image.fetchPriority = fetchPriority;
         image.src = src;
 
         if (image.complete) {
@@ -44,35 +44,19 @@ const loadImage = (src) =>
 
 const Loader = ({ onComplete }) => {
     const [isExiting, setIsExiting] = useState(false);
-    const [isLogoLoaded, setIsLogoLoaded] = useState(false);
-    const [progress, setProgress] = useState(0);
-
-    const completeLoading = useCallback(() => {
-        onComplete?.();
-    }, [onComplete]);
 
     useEffect(() => {
         let isMounted = true;
-        let progressInterval;
+        let loadingTimeout;
+        let cancelLoadingWait;
+        let minimumDisplayTimeout;
         let exitTimer;
 
         const startTime = performance.now();
 
-        // Simulate smooth progress while assets are loading.
-        progressInterval = setInterval(() => {
-            if (!isMounted) return;
-
-            const elapsedTime = performance.now() - startTime;
-
-            // Progress gradually approaches 90%.
-            const nextProgress = 90 * (1 - Math.exp(-elapsedTime / 1500));
-
-            setProgress(Math.min(90, nextProgress));
-        }, 40);
-
         const prepareWebsite = async () => {
             const assetLoading = Promise.allSettled([
-                loadImage(LOGO_PATH),
+                loadImage(LOGO_PATH, "high"),
                 loadImage(HERO_PATH),
                 document.fonts.ready,
             ]);
@@ -80,60 +64,43 @@ const Loader = ({ onComplete }) => {
             // Maximum loading time safeguard.
             await Promise.race([
                 assetLoading,
-                new Promise((resolve) =>
-                    setTimeout(resolve, MAXIMUM_LOADING_TIME),
-                ),
+                new Promise((resolve) => {
+                    cancelLoadingWait = resolve;
+                    loadingTimeout = setTimeout(resolve, MAXIMUM_LOADING_TIME);
+                }),
             ]);
 
-            if (!isMounted) return;
-
-            // Stop simulated progress.
-            clearInterval(progressInterval);
-
-            // Smoothly complete the progress bar.
-            setProgress(100);
-
-            await new Promise((resolve) =>
-                setTimeout(resolve, PROGRESS_COMPLETION_TIME),
-            );
+            clearTimeout(loadingTimeout);
 
             if (!isMounted) return;
 
             // Respect minimum loader display time.
             const elapsedTime = performance.now() - startTime;
-
             const remainingTime = Math.max(
                 0,
                 MINIMUM_DISPLAY_TIME - elapsedTime,
             );
 
-            if (remainingTime > 0) {
-                await new Promise((resolve) =>
-                    setTimeout(resolve, remainingTime),
-                );
-            }
+            minimumDisplayTimeout = setTimeout(() => {
+                if (!isMounted) return;
 
-            if (!isMounted) return;
-
-            // Reveal the website only after progress completes.
-            setIsExiting(true);
-
-            exitTimer = setTimeout(() => {
-                if (isMounted) {
-                    completeLoading();
-                }
-            }, EXIT_DURATION);
+                setIsExiting(true);
+                exitTimer = setTimeout(() => {
+                    if (isMounted) onComplete?.();
+                }, EXIT_DURATION);
+            }, remainingTime);
         };
 
         prepareWebsite();
 
         return () => {
             isMounted = false;
-
-            clearInterval(progressInterval);
+            clearTimeout(loadingTimeout);
+            cancelLoadingWait?.();
+            clearTimeout(minimumDisplayTimeout);
             clearTimeout(exitTimer);
         };
-    }, [completeLoading]);
+    }, [onComplete]);
 
     return (
         <>
@@ -151,11 +118,22 @@ const Loader = ({ onComplete }) => {
                         }
                     }
 
+                    @keyframes loader-logo-shine {
+                        0%,
+                        100% {
+                            background-position: 200% 0;
+                        }
+
+                        45%,
+                        70% {
+                            background-position: -100% 0;
+                        }
+                    }
+
                     @media (prefers-reduced-motion: reduce) {
                         .site-loader,
                         .site-loader__content,
-                        .site-loader__logo,
-                        .site-loader__progress-fill {
+                        .site-loader__shine {
                             animation: none !important;
                             transition: none !important;
                         }
@@ -195,7 +173,7 @@ const Loader = ({ onComplete }) => {
                             "loader-reveal 900ms cubic-bezier(0.16, 1, 0.3, 1) both",
                     }}
                 >
-                    {/* Logo and fallback */}
+                    {/* Logo */}
                     <div
                         className="
                             relative flex min-h-22.5
@@ -203,43 +181,36 @@ const Loader = ({ onComplete }) => {
                             items-center justify-center
                         "
                     >
-                        <span
-                            className={`
-                                absolute inset-0
-                                flex items-center justify-center
-                                font-[Playfair_Display]
-                                text-[30px] font-semibold
-                                tracking-[0.12em]
-                                text-main
-                                transition-opacity duration-500
-                                ${isLogoLoaded ? "opacity-0" : "opacity-100"}
-                            `}
-                            aria-hidden="true"
-                        >
-                            AMBASEWANA
-                        </span>
-
                         <img
                             src={LOGO_PATH}
                             alt="Hotel Ambasewana"
+                            loading="eager"
                             decoding="async"
                             fetchPriority="high"
-                            onLoad={async (event) => {
-                                try {
-                                    await event.currentTarget.decode();
-                                } catch {
-                                    // Continue if decoding fails.
-                                }
-
-                                setIsLogoLoaded(true);
-                            }}
-                            className={`
+                            className="
                                 site-loader__logo
                                 relative block h-auto w-full
                                 max-w-65 object-contain
-                                transition-opacity duration-700
-                                ${isLogoLoaded ? "opacity-100" : "opacity-0"}
-                            `}
+                            "
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="site-loader__shine pointer-events-none absolute inset-0"
+                            style={{
+                                background:
+                                    "linear-gradient(110deg, transparent 35%, rgba(255,255,255,0.7) 50%, transparent 65%)",
+                                backgroundSize: "200% 100%",
+                                animation:
+                                    "loader-logo-shine 3.2s ease-in-out infinite",
+                                maskImage: `url("${LOGO_PATH}")`,
+                                maskPosition: "center",
+                                maskRepeat: "no-repeat",
+                                maskSize: "contain",
+                                WebkitMaskImage: `url("${LOGO_PATH}")`,
+                                WebkitMaskPosition: "center",
+                                WebkitMaskRepeat: "no-repeat",
+                                WebkitMaskSize: "contain",
+                            }}
                         />
                     </div>
 
@@ -257,39 +228,10 @@ const Loader = ({ onComplete }) => {
                         WHERE HERITAGE MEETS LUXURY
                     </p>
 
-                    {/* Progress bar */}
-                    <div
-                        className="
-                            relative mt-9.5
-                            h-0.5 w-45
-                            overflow-hidden
-                            bg-white/15
-                        "
-                        role="progressbar"
-                        aria-label="Website loading progress"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={Math.round(progress)}
-                    >
-                        <span
-                            className="
-                                site-loader__progress-fill
-                                absolute inset-y-0 left-0
-                                bg-main
-                                transition-[width]
-                                duration-1000
-                                ease-[cubic-bezier(0.22,1,0.36,1)]
-                            "
-                            style={{
-                                width: `${progress}%`,
-                            }}
-                        />
-                    </div>
-
                     {/* Loading text */}
                     <span
                         className="
-                            mt-3.75
+                            mt-9.5
                             font-[Montserrat]
                             text-[9px] font-normal
                             leading-relaxed
