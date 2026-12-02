@@ -455,19 +455,8 @@ const BookingModal = ({ room, onClose }) => {
 };
 
 const Rooms = ({ onBookRoom }) => {
-    // Tracks saved/bookmarked state per room ID
-    const [savedRooms, setSavedRooms] = useState({});
     // Holds the room currently opened in BookingModal (null when closed)
     const [selectedRoom, setSelectedRoom] = useState(null);
-
-    // Toggles bookmark state for a room card without triggering parent handlers
-    const toggleSave = (e, id) => {
-        e.stopPropagation();
-        setSavedRooms((prev) => ({
-            ...prev,
-            [id]: !prev[id],
-        }));
-    };
 
     // Opens the booking modal for the clicked room and notifies optional parent callback
     const handleBookClick = (room) => {
@@ -500,8 +489,6 @@ const Rooms = ({ onBookRoom }) => {
             {/* Responsive Room Cards Grid */}
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
                 {rooms.map((room) => {
-                    const isSaved = !!savedRooms[room.id];
-
                     return (
                         <article
                             key={room.id}
@@ -540,38 +527,6 @@ const Rooms = ({ onBookRoom }) => {
                                 aria-hidden="true"
                                 className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-1/2 backdrop-blur-[2px] mask-[linear-gradient(to_top,black_55%,transparent_100%)]"
                             />
-
-                            {/* Top Action Row: Save/Bookmark Button */}
-                            <div className="flex justify-end">
-                                <button
-                                    type="button"
-                                    onClick={(e) => toggleSave(e, room.id)}
-                                    aria-label={
-                                        isSaved
-                                            ? `Remove ${room.name} from saved`
-                                            : `Save ${room.name}`
-                                    }
-                                    aria-pressed={isSaved}
-                                    className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-amber-100/25 bg-black/20 text-white backdrop-blur-md transition-all duration-300 hover:scale-105 hover:border-amber-200/45 hover:bg-black/35 active:scale-95"
-                                >
-                                    <svg
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        viewBox="0 0 24 24"
-                                        fill={isSaved ? "currentColor" : "none"}
-                                        stroke="currentColor"
-                                        strokeWidth="1.8"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        className={`size-4 transition-transform duration-300 ${
-                                            isSaved
-                                                ? "scale-110 text-(--main-clr)"
-                                                : "text-white"
-                                        }`}
-                                    >
-                                        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-                                    </svg>
-                                </button>
-                            </div>
 
                             {/* Bottom Card Content: Title, Price, Copy, Pills & CTA */}
                             <div className="mt-auto flex flex-col gap-3.5">
