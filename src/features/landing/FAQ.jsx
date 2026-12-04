@@ -130,7 +130,7 @@ function FAQ() {
                             alt="Ambasewana Walawwa serene view"
                             loading="lazy"
                             decoding="async"
-                            className="w-full h-full object-cover block brightness-90 group-hover:scale-105 transition-transform duration-500 ease-out"
+                            className="w-full h-full object-cover block brightness-90 transition-transform duration-500 ease-out"
                         />
 
                         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none" />
