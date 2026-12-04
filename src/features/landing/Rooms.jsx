@@ -492,7 +492,7 @@ const Rooms = ({ onBookRoom }) => {
                     return (
                         <article
                             key={room.id}
-                            className="group relative isolate flex aspect-[4/5.2] min-h-115 flex-col justify-between overflow-hidden rounded-[28px] border border-amber-200/15 bg-[#1b150c] p-5 shadow-lg transition-all duration-500 ease-out hover:-translate-y-1.5 hover:border-amber-300/35 hover:shadow-[0_20px_45px_-12px_rgba(212,175,55,0.22)] sm:p-6"
+                            className="group relative isolate flex aspect-[4/5.2] flex-col justify-between overflow-hidden rounded-[28px] border border-amber-200/15 bg-[#1b150c] p-5 shadow-lg transition-all duration-500 ease-out hover:-translate-y-1.5 hover:border-amber-300/35 hover:shadow-[0_20px_45px_-12px_rgba(212,175,55,0.22)] sm:p-6"
                         >
                             {/* Full-Bleed Background Room Photo */}
                             <img
